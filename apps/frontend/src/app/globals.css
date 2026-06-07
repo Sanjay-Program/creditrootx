@@ -1,0 +1,311 @@
+/* =========================================================
+   GOOGLE FONTS — loaded by the browser (not the SSR server)
+   This avoids Docker container egress failures to fonts.gstatic.com
+   ========================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =========================================================
+   CREDITROOT X — Design System
+   Dark-first glassmorphism fintech aesthetic
+   ========================================================= */
+
+
+@layer base {
+  :root {
+    /* Brand */
+    --brand-primary:      265 85% 58%;   /* Violet */
+    --brand-secondary:    217 91% 60%;   /* Blue */
+    --brand-accent:       160 84% 39%;   /* Emerald */
+    --brand-warning:       38 92% 50%;   /* Amber */
+    --brand-danger:         0 72% 51%;   /* Red */
+
+    /* Background layers */
+    --background:         240 10% 4%;
+    --surface-1:          240 10% 7%;
+    --surface-2:          240 10% 10%;
+    --surface-3:          240  8% 14%;
+    --surface-glass:      240 10% 10% / 0.6;
+
+    /* Borders */
+    --border:             240 8% 18%;
+    --border-subtle:      240 8% 13%;
+    --border-accent:      265 85% 58% / 0.35;
+
+    /* Text */
+    --foreground:         220 14% 94%;
+    --muted:              220 10% 55%;
+    --muted-foreground:   220 10% 45%;
+
+    /* Score tier colors */
+    --score-poor:          0 72% 51%;
+    --score-fair:         38 92% 50%;
+    --score-good:        217 91% 60%;
+    --score-very-good:   265 85% 58%;
+    --score-exceptional: 160 84% 39%;
+
+    /* Glass morphism */
+    --glass-bg:           rgba(15, 15, 25, 0.7);
+    --glass-border:       rgba(139, 92, 246, 0.15);
+    --glass-blur:         20px;
+
+    /* Shadows */
+    --shadow-glow-violet: 0 0 40px rgba(139, 92, 246, 0.15);
+    --shadow-glow-blue:   0 0 40px rgba(59, 130, 246, 0.15);
+    --shadow-card:        0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* =========================================================
+   BASE RESETS
+   ========================================================= */
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-feature-settings: "cv11", "ss01";
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: 'Inter', var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(139, 92, 246, 0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(59, 130, 246, 0.05) 0%, transparent 50%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgba(139, 92, 246, 0.3);
+    color: white;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track { background: hsl(var(--surface-1)); }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(139, 92, 246, 0.4);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(139, 92, 246, 0.7);
+  }
+}
+
+/* =========================================================
+   COMPONENT UTILITIES
+   ========================================================= */
+@layer utilities {
+
+  /* Glass card */
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--glass-border);
+    border-radius: 1rem;
+  }
+
+  .glass-card-hover {
+    @apply glass-card;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+  }
+  .glass-card-hover:hover {
+    border-color: rgba(139, 92, 246, 0.35);
+    box-shadow: var(--shadow-glow-violet);
+    transform: translateY(-2px);
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, #a78bfa 0%, #60a5fa 50%, #34d399 100%);
+  }
+
+  .gradient-text-violet {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, #8b5cf6 0%, #c4b5fd 100%);
+  }
+
+  /* Glow effects */
+  .glow-violet { box-shadow: var(--shadow-glow-violet); }
+  .glow-blue   { box-shadow: var(--shadow-glow-blue); }
+
+  /* Score tier backgrounds */
+  .score-poor       { background: linear-gradient(135deg, #ef444430, #b91c1c20); border-color: #ef444440; }
+  .score-fair       { background: linear-gradient(135deg, #f59e0b30, #d9770620); border-color: #f59e0b40; }
+  .score-good       { background: linear-gradient(135deg, #3b82f630, #1d4ed820); border-color: #3b82f640; }
+  .score-very-good  { background: linear-gradient(135deg, #8b5cf630, #7c3aed20); border-color: #8b5cf640; }
+  .score-exceptional{ background: linear-gradient(135deg, #10b98130, #06966820); border-color: #10b98140; }
+
+  /* Animated gradient border */
+  .gradient-border {
+    position: relative;
+    border-radius: 1rem;
+    background: hsl(var(--surface-1));
+  }
+  .gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, rgba(139,92,246,0.4), rgba(59,130,246,0.2), rgba(16,185,129,0.2));
+    z-index: -1;
+    animation: borderRotate 4s linear infinite;
+  }
+
+  /* Shimmer loading */
+  .shimmer {
+    background: linear-gradient(90deg,
+      rgba(255,255,255,0.03) 0%,
+      rgba(255,255,255,0.08) 50%,
+      rgba(255,255,255,0.03) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+
+  /* Stat cards */
+  .stat-card {
+    @apply glass-card p-6;
+    transition: all 0.3s ease;
+  }
+  .stat-card:hover {
+    border-color: rgba(139, 92, 246, 0.3);
+    transform: translateY(-1px);
+  }
+
+  /* Mono font for numbers/addresses */
+  .font-mono-data {
+    font-family: 'JetBrains Mono', var(--font-mono), ui-monospace, "Cascadia Code", "Fira Code", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* =========================================================
+   ANIMATIONS
+   ========================================================= */
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes borderRotate {
+  0%   { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 15px rgba(139, 92, 246, 0.2); }
+  50%       { box-shadow: 0 0 35px rgba(139, 92, 246, 0.5); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-8px); }
+}
+
+@keyframes score-fill {
+  from { stroke-dashoffset: 340; }
+  to   { stroke-dashoffset: var(--target-offset); }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.animate-pulse-glow   { animation: pulse-glow 3s ease-in-out infinite; }
+.animate-float        { animation: float 6s ease-in-out infinite; }
+.animate-fade-up      { animation: fade-up 0.6s ease forwards; }
+.animate-slide-right  { animation: slide-in-right 0.5s ease forwards; }
+.animate-score-fill   { animation: score-fill 1.5s ease-out forwards; }
+
+/* =========================================================
+   TYPOGRAPHY
+   ========================================================= */
+@layer base {
+  h1 { @apply text-4xl font-bold tracking-tight; }
+  h2 { @apply text-3xl font-semibold tracking-tight; }
+  h3 { @apply text-2xl font-semibold; }
+  h4 { @apply text-xl font-medium; }
+  h5 { @apply text-lg font-medium; }
+  p  { @apply text-base leading-relaxed; }
+}
+
+/* =========================================================
+   CUSTOM COMPONENTS
+   ========================================================= */
+.btn-primary {
+  @apply px-6 py-3 rounded-xl font-semibold text-white transition-all duration-200;
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  box-shadow: 0 6px 25px rgba(139, 92, 246, 0.5);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  @apply px-6 py-3 rounded-xl font-semibold transition-all duration-200;
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  color: #c4b5fd;
+}
+.btn-secondary:hover {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(139, 92, 246, 0.5);
+}
+
+/* Score meter ring */
+.score-ring {
+  transform-origin: center;
+  transform: rotate(-90deg);
+}
+
+/* Navigation */
+.nav-link {
+  @apply px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200;
+  color: hsl(var(--muted));
+}
+.nav-link:hover  { color: hsl(var(--foreground)); background: rgba(255,255,255,0.05); }
+.nav-link.active { color: #a78bfa; background: rgba(139, 92, 246, 0.1); }
+
+/* Table */
+.data-table th {
+  @apply text-xs uppercase tracking-wider;
+  color: hsl(var(--muted));
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+.data-table td {
+  padding: 1rem;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+.data-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+/* Badge */
+.badge {
+  @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium;
+}
+.badge-success  { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+.badge-warning  { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+.badge-danger   { background: rgba(239, 68,  68, 0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+.badge-info     { background: rgba(139, 92, 246, 0.15); color: #a78bfa; border: 1px solid rgba(139,92,246,0.3); }
+.badge-neutral  { background: rgba(255, 255, 255, 0.07); color: hsl(var(--muted)); border: 1px solid hsl(var(--border)); }

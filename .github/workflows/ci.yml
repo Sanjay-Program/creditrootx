@@ -1,0 +1,209 @@
+name: CREDITROOT X CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION:   "22"
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  # =========================================================
+  # SMART CONTRACT TESTS
+  # =========================================================
+  contracts:
+    name: Smart Contract Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile contracts
+        run: npx hardhat compile
+
+      - name: Run tests
+        run: npx hardhat test
+
+      - name: Coverage report
+        run: npx hardhat coverage
+        env:
+          REPORT_GAS: "true"
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: contracts/coverage/lcov.info
+          flags: contracts
+
+  # =========================================================
+  # BACKEND TESTS
+  # =========================================================
+  backend:
+    name: Backend API Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER:     creditrootx
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB:       creditrootx_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        options: --health-cmd "redis-cli ping"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest-cov
+
+      - name: Run tests
+        run: pytest tests/ --cov=. --cov-report=xml -v
+        env:
+          DATABASE_URL: postgresql+asyncpg://creditrootx:password@localhost:5432/creditrootx_test
+          REDIS_URL:    redis://localhost:6379/0
+          ENVIRONMENT:  test
+
+  # =========================================================
+  # AI ENGINE TESTS
+  # =========================================================
+  ai-engine:
+    name: AI Engine Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-engine
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install pytest numpy pandas
+
+      - name: Run AI engine tests
+        run: pytest tests/ -v
+
+      - name: Test scoring pipeline
+        run: python models/credit_scorer.py
+
+  # =========================================================
+  # FRONTEND LINT + TYPE CHECK
+  # =========================================================
+  frontend:
+    name: Frontend Lint & Type Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+  # =========================================================
+  # SECURITY SCAN
+  # =========================================================
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: [contracts]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Slither
+        run: pip install slither-analyzer
+
+      - name: Run Slither on contracts
+        run: |
+          cd contracts
+          slither . --config-file slither.config.json 2>&1 | tee slither-report.txt || true
+
+      - name: Upload Slither report
+        uses: actions/upload-artifact@v4
+        with:
+          name: slither-report
+          path: contracts/slither-report.txt
+
+  # =========================================================
+  # DEPLOY CONTRACTS (on push to main only)
+  # =========================================================
+  deploy-contracts:
+    name: Deploy Contracts to Testnet
+    runs-on: ubuntu-latest
+    needs: [contracts, backend, frontend]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: testnet
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        working-directory: contracts
+        run: npm ci
+
+      - name: Deploy to Sepolia
+        working-directory: contracts
+        run: npx hardhat run scripts/deploy.ts --network sepolia
+        env:
+          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          ALCHEMY_API_KEY:      ${{ secrets.ALCHEMY_API_KEY }}
+          ETHERSCAN_API_KEY:    ${{ secrets.ETHERSCAN_API_KEY }}
+
+      - name: Verify contracts on Etherscan
+        working-directory: contracts
+        run: npx hardhat verify --network sepolia
+        env:
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        continue-on-error: true

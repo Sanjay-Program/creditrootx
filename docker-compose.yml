@@ -1,0 +1,181 @@
+# CREDITROOT X — Production-Ready Docker Compose Stack
+# Services: postgres, redis, backend, ai-engine, indexer, frontend, nginx
+# No version: key (deprecated in modern Docker Compose)
+
+services:
+
+  # ─────────────────────────────────────────────────────────
+  # INFRASTRUCTURE
+  # ─────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: creditrootx-postgres
+    environment:
+      POSTGRES_USER:     creditrootx
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB:       creditrootx
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U creditrootx"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - creditrootx
+
+  redis:
+    image: redis:7-alpine
+    container_name: creditrootx-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - creditrootx
+
+  # ─────────────────────────────────────────────────────────
+  # BACKEND API (Production: 4 workers, no --reload)
+  # ─────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: creditrootx-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL:   postgresql+asyncpg://creditrootx:password@postgres:5432/creditrootx
+      REDIS_URL:      redis://redis:6379/0
+      ENVIRONMENT:    production
+      AI_ENGINE_URL:  http://ai-engine:8001
+      # IMPORTANT: Override this with a strong secret in .env for production
+      JWT_SECRET:     ${JWT_SECRET:-creditrootx-change-this-secret-in-production}
+      JWT_ALGORITHM:  HS256
+      JWT_EXPIRE_MIN: 10080
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Note: No volumes mount in production — source is baked into the image
+    # For local development, uncomment the volumes below and add --reload to CMD
+    # volumes:
+    #   - ./apps/backend:/app:z
+    restart: unless-stopped
+    networks:
+      - creditrootx
+
+  # ─────────────────────────────────────────────────────────
+  # AI ENGINE
+  # ─────────────────────────────────────────────────────────
+  ai-engine:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.ai-engine
+    container_name: creditrootx-ai
+    ports:
+      - "8001:8001"
+    environment:
+      ENVIRONMENT: production
+    volumes:
+      - ai_models:/app/models/saved
+    # Note: No source mount in production — baked in
+    restart: unless-stopped
+    networks:
+      - creditrootx
+
+  # ─────────────────────────────────────────────────────────
+  # BLOCKCHAIN INDEXER
+  # ─────────────────────────────────────────────────────────
+  indexer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.indexer
+    container_name: creditrootx-indexer
+    environment:
+      DATABASE_URL: postgresql://creditrootx:password@postgres:5432/creditrootx
+      NODE_ENV:     production
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - creditrootx
+
+  # ─────────────────────────────────────────────────────────
+  # FRONTEND (Multi-stage: built → served with node server.js)
+  # ─────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_WALLETCONNECT_ID: ${NEXT_PUBLIC_WALLETCONNECT_ID:-}
+        NEXT_PUBLIC_API_URL:          ${NEXT_PUBLIC_API_URL:-http://localhost}
+        NEXT_PUBLIC_CHAIN_ID:         ${NEXT_PUBLIC_CHAIN_ID:-11155111}
+        NEXT_TELEMETRY_DISABLED:      "1"
+    container_name: creditrootx-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV:                    production
+      NEXT_TELEMETRY_DISABLED:     "1"
+      NEXT_PUBLIC_API_URL:         ${NEXT_PUBLIC_API_URL:-http://localhost}
+      NEXT_PUBLIC_CHAIN_ID:        ${NEXT_PUBLIC_CHAIN_ID:-11155111}
+      NEXT_PUBLIC_WALLETCONNECT_ID: ${NEXT_PUBLIC_WALLETCONNECT_ID:-}
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - creditrootx
+
+  # ─────────────────────────────────────────────────────────
+  # NGINX REVERSE PROXY
+  # ─────────────────────────────────────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: creditrootx-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro,z
+    depends_on:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - creditrootx
+
+# ─────────────────────────────────────────────────────────
+# VOLUMES & NETWORKS
+# ─────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+  redis_data:
+  ai_models:
+
+networks:
+  creditrootx:
+    driver: bridge

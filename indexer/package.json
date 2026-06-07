@@ -1,0 +1,20 @@
+{
+  "name": "creditrootx-indexer",
+  "version": "1.0.0",
+  "description": "CREDITROOT X Blockchain Event Indexer",
+  "main": "src/index.ts",
+  "scripts": {
+    "start": "ts-node src/index.ts"
+  },
+  "dependencies": {
+    "viem": "^2.9.0",
+    "dotenv": "^16.4.5",
+    "pg": "^8.11.3"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.3",
+    "@types/node": "^20.11.30",
+    "@types/pg": "^8.11.4"
+  }
+}
